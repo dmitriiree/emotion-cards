@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f3ee">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Мои карточки спокойствия</title>
+<style>
+  :root {
+    --blue: #4a86c9; --green: #4caf6d; --yellow: #e8b83a; --red: #d95b4a;
+    --bg: #f6f3ee; --card: #ffffff; --text: #2d2a26; --muted: #7a756e;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  img.emo { width: 1em; height: 1em; vertical-align: -0.12em; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+  }
+  .app { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 24px; text-align: center; margin: 12px 0 4px; }
+  .subtitle { text-align: center; color: var(--muted); margin: 0 0 20px; font-size: 15px; }
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadein .25s ease; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* Зоны */
+  .zone-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .zone-btn {
+    border: none; border-radius: var(--radius); padding: 22px 12px; cursor: pointer;
+    color: #fff; font-size: 17px; font-weight: 700; text-align: center;
+    box-shadow: 0 3px 0 rgba(0,0,0,.15);
+  }
+  .zone-btn:active { transform: translateY(2px); box-shadow: none; }
+  .zone-btn .z-emoji { font-size: 42px; display: block; margin-bottom: 8px; }
+  .zone-btn .z-hint { display: block; font-size: 12.5px; font-weight: 400; opacity: .95; margin-top: 4px; }
+  .zone-blue { background: var(--blue); } .zone-green { background: var(--green); }
+  .zone-yellow { background: var(--yellow); } .zone-red { background: var(--red); }
+
+  /* Список карточек */
+  .deck-header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .zone-chip { padding: 6px 14px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 14px; }
+  .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mini-card {
+    background: var(--card); border: none; border-radius: var(--radius); padding: 16px 10px;
+    cursor: pointer; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.07);
+    font-family: inherit; color: var(--text); position: relative;
+  }
+  .mini-card:active { transform: scale(.97); }
+  .mini-card .c-emoji { font-size: 40px; display: block; margin-bottom: 8px; }
+  .mini-card .c-title { font-size: 14.5px; font-weight: 600; line-height: 1.25; }
+  .mini-card .c-fav { position: absolute; top: 8px; right: 10px; font-size: 14px; }
+
+  /* Экран карточки */
+  .big-card {
+    background: var(--card); border-radius: 28px; padding: 30px 22px; text-align: center;
+    box-shadow: 0 4px 16px rgba(0,0,0,.08);
+  }
+  .big-card .b-emoji { font-size: 84px; }
+  .big-card h2 { font-size: 23px; margin: 14px 0 10px; }
+  .big-card .b-text { font-size: 17px; line-height: 1.5; color: #444; }
+  .timer { margin-top: 20px; }
+  .timer-display { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .timer-done { color: var(--green); font-size: 22px; font-weight: 700; }
+
+  .btn {
+    display: block; width: 100%; border: none; border-radius: 16px; padding: 16px;
+    font-size: 17px; font-weight: 700; cursor: pointer; margin-top: 12px; font-family: inherit;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--green); color: #fff; }
+  .btn-secondary { background: #e7e2da; color: var(--text); }
+  .btn-ghost { background: none; color: var(--muted); font-weight: 500; padding: 10px; }
+  .btn-row { display: flex; gap: 10px; }
+  .btn-row .btn { margin-top: 12px; }
+
+  .back { background: none; border: none; font-size: 16px; color: var(--muted); cursor: pointer; padding: 6px 0; font-family: inherit; }
+
+  /* Итог */
+  .praise { text-align: center; padding: 40px 10px; }
+  .praise .p-emoji { font-size: 80px; }
+  .praise h2 { font-size: 24px; }
+
+  /* Журнал */
+  .journal-item {
+    background: var(--card); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
+    font-size: 14.5px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .journal-item .j-date { color: var(--muted); font-size: 12.5px; }
+  .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: -2px; }
+  .stats-block { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 18px; }
+  .stats-block h3 { margin: 0 0 10px; font-size: 15px; }
+  .stats-row { display: flex; justify-content: space-between; font-size: 14.5px; padding: 4px 0; }
+  .home-links { text-align: center; margin-top: 26px; }
+  #transfer-text {
+    width: 100%; border: 2px solid #e7e2da; border-radius: 12px; padding: 10px;
+    font-family: inherit; font-size: 13px; margin-top: 8px; resize: vertical;
+  }
+
+  /* Профили */
+  .user-bar { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 4px 0 10px; }
+  .user-chip {
+    border: 2px solid transparent; background: #e7e2da; border-radius: 999px;
+    padding: 8px 16px; font-family: inherit; font-size: 15px; font-weight: 600;
+    color: var(--text); cursor: pointer;
+  }
+  .user-chip.active { background: #fff; border-color: var(--green); }
+  .user-chip.add { font-weight: 400; color: var(--muted); }
+  .user-input {
+    border: 2px solid var(--green); border-radius: 999px; padding: 8px 14px;
+    font-family: inherit; font-size: 15px; width: 130px; outline: none; background: #fff;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 1. Чек-ин -->
+  <section id="screen-checkin" class="screen active">
+    <div class="user-bar" id="user-bar"></div>
+    <h1>Как ты сейчас? 💛</h1>
+    <p class="subtitle">Послушай своё тело и выбери зону</p>
+    <div class="zone-grid" id="checkin-zones"></div>
+    <div class="home-links">
+      <button class="btn-ghost btn" onclick="showJournal()">📒 Мой дневник</button>
+    </div>
+  </section>
+
+  <!-- 2. Колода -->
+  <section id="screen-deck" class="screen">
+    <button class="back" onclick="show('screen-checkin')">← Назад</button>
+    <div class="deck-header">
+      <span class="zone-chip" id="deck-chip"></span>
+      <span id="deck-title" style="font-weight:600"></span>
+    </div>
+    <p class="subtitle" style="text-align:left" id="deck-hint"></p>
+    <div class="card-grid" id="deck-grid"></div>
+  </section>
+
+  <!-- 3. Карточка -->
+  <section id="screen-card" class="screen">
+    <button class="back" onclick="openDeck(currentZone)">← К карточкам</button>
+    <div class="big-card">
+      <span class="b-emoji" id="card-emoji"></span>
+      <h2 id="card-title"></h2>
+      <p class="b-text" id="card-text"></p>
+      <div class="timer" id="card-timer" style="display:none">
+        <div class="timer-display" id="timer-display">0:00</div>
+        <button class="btn btn-secondary" id="timer-btn" onclick="toggleTimer()">▶ Запустить таймер</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="finishCard()">Сделал(а)! ✓</button>
+    <button class="btn btn-ghost" id="fav-btn" onclick="toggleFav()"></button>
+  </section>
+
+  <!-- 4. Результат -->
+  <section id="screen-result" class="screen">
+    <h1>А теперь как ты? 🌈</h1>
+    <p class="subtitle">Проверь себя ещё раз</p>
+    <div class="zone-grid" id="result-zones"></div>
+  </section>
+
+  <!-- 5. Похвала -->
+  <section id="screen-done" class="screen">
+    <div class="praise">
+      <span class="p-emoji" id="done-emoji"></span>
+      <h2 id="done-title"></h2>
+      <p class="subtitle" id="done-text"></p>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="continueWithZone()">Ещё карточку</button>
+      <button class="btn btn-primary" onclick="show('screen-checkin')">Готово 🏠</button>
+    </div>
+  </section>
+
+  <!-- 6. Дневник -->
+  <section id="screen-journal" class="screen">
+    <button class="back" onclick="show('screen-checkin')">← Назад</button>
+    <h1>📒 Мой дневник</h1>
+    <div class="stats-block" id="stats-block" style="display:none">
+      <h3>🏆 Карточки, которые помогают</h3>
+      <div id="stats-list"></div>
+    </div>
+    <div id="journal-list"></div>
+    <div class="home-links">
+      <button class="btn-ghost btn" onclick="exportProfile()">📤 Скопировать данные профиля</button>
+      <button class="btn-ghost btn" onclick="toggleImport()">📥 Вставить данные с другого устройства</button>
+      <div id="transfer-box" style="display:none">
+        <textarea id="transfer-text" rows="4" placeholder="Вставь сюда скопированный текст…"></textarea>
+        <button class="btn btn-secondary" id="transfer-btn" onclick="importProfile()">Загрузить в текущий профиль</button>
+      </div>
+      <p class="subtitle" id="transfer-msg"></p>
+    </div>
+  </section>
+
+</div>
+
+<script src="cards.js"></script>
+<script>
+  const DATA = window.CARDS_DATA;
+  const ZONES = DATA.meta.zones;
+  const ZONE_ORDER = ["blue", "green", "yellow", "red"];
+
+  let currentZone = null;   // зона на чек-ине
+  let currentCard = null;   // открытая карточка
+  let timerInterval = null, timerLeft = 0, timerRunning = false;
+
+  /* Эмодзи → картинка OpenMoji, при отсутствии файла — обычный эмодзи */
+  function emo(e) {
+    const code = Array.from(e)
+      .map(c => c.codePointAt(0).toString(16).toUpperCase())
+      .filter(h => h !== "FE0F").join("-");
+    return `<img class="emo" src="openmoji/${code}.svg" alt="${e}" onerror="this.outerHTML=this.alt">`;
+  }
+
+  const store = {
+    get users() { return JSON.parse(localStorage.getItem("zr_users") || "[]"); },
+    set users(v) { localStorage.setItem("zr_users", JSON.stringify(v)); },
+    get uid() { return localStorage.getItem("zr_uid"); },
+    set uid(v) { localStorage.setItem("zr_uid", String(v)); },
+    get favs() { return JSON.parse(localStorage.getItem("zr_favs_" + this.uid) || "[]"); },
+    set favs(v) { localStorage.setItem("zr_favs_" + this.uid, JSON.stringify(v)); },
+    get journal() { return JSON.parse(localStorage.getItem("zr_journal_" + this.uid) || "[]"); },
+    set journal(v) { localStorage.setItem("zr_journal_" + this.uid, JSON.stringify(v)); }
+  };
+
+  /* --- Профили --- */
+  function initUsers() {
+    let users = store.users;
+    if (!users.length) {
+      users = [{ id: 1, name: "Я" }];
+      store.users = users;
+      store.uid = 1;
+      // миграция данных, записанных до появления профилей
+      ["favs", "journal"].forEach(k => {
+        const old = localStorage.getItem("zr_" + k);
+        if (old) { localStorage.setItem("zr_" + k + "_1", old); localStorage.removeItem("zr_" + k); }
+      });
+    }
+    if (!users.some(u => String(u.id) === store.uid)) store.uid = users[0].id;
+    renderUserBar();
+  }
+
+  let addingUser = false;
+  function renderUserBar() {
+    const bar = document.getElementById("user-bar");
+    bar.innerHTML = "";
+    store.users.forEach(u => {
+      const b = document.createElement("button");
+      b.className = "user-chip" + (String(u.id) === store.uid ? " active" : "");
+      b.textContent = u.name;
+      b.onclick = () => { store.uid = u.id; renderUserBar(); };
+      bar.appendChild(b);
+    });
+    if (addingUser) {
+      const inp = document.createElement("input");
+      inp.className = "user-input";
+      inp.placeholder = "Имя";
+      inp.maxLength = 12;
+      const ok = document.createElement("button");
+      ok.className = "user-chip";
+      ok.textContent = "✓";
+      const save = () => {
+        const name = inp.value.trim();
+        if (name) {
+          const users = store.users;
+          const id = Math.max(0, ...users.map(u => u.id)) + 1;
+          users.push({ id, name });
+          store.users = users;
+          store.uid = id;
+        }
+        addingUser = false;
+        renderUserBar();
+      };
+      ok.onclick = save;
+      inp.onkeydown = e => { if (e.key === "Enter") save(); if (e.key === "Escape") { addingUser = false; renderUserBar(); } };
+      bar.appendChild(inp);
+      bar.appendChild(ok);
+      inp.focus();
+    } else {
+      const add = document.createElement("button");
+      add.className = "user-chip add";
+      add.textContent = "＋";
+      add.onclick = () => { addingUser = true; renderUserBar(); };
+      bar.appendChild(add);
+    }
+  }
+
+  function show(id) {
+    stopTimer();
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    window.scrollTo(0, 0);
+  }
+
+  /* --- Чек-ин --- */
+  function renderZoneButtons(containerId, onPick) {
+    const el = document.getElementById(containerId);
+    el.innerHTML = "";
+    ZONE_ORDER.forEach(z => {
+      const b = document.createElement("button");
+      b.className = "zone-btn zone-" + z;
+      b.innerHTML = `<span class="z-emoji">${emo(ZONES[z].emoji)}</span>${ZONES[z].label}<span class="z-hint">${ZONES[z].hint}</span>`;
+      b.onclick = () => onPick(z);
+      el.appendChild(b);
+    });
+  }
+
+  /* --- Колода --- */
+  function openDeck(zone) {
+    currentZone = zone;
+    const chip = document.getElementById("deck-chip");
+    chip.textContent = ZONES[zone].label + " зона";
+    chip.style.background = getComputedStyle(document.documentElement).getPropertyValue("--" + zone);
+    document.getElementById("deck-title").innerHTML = emo(ZONES[zone].emoji);
+    document.getElementById("deck-hint").textContent =
+      zone === "green" ? "Ты в порядке! Вот что поможет сохранить это состояние:" : "Выбери карточку, которая тебе сейчас нравится:";
+
+    const favs = store.favs;
+    // опыт текущего профиля: сколько раз карточка помогла
+    const helped = {};
+    store.journal.forEach(e => { if (e.helped) helped[e.cardId] = (helped[e.cardId] || 0) + 1; });
+    const cards = DATA.cards
+      .filter(c => c.zones.includes(zone))
+      .sort((a, b) =>
+        (favs.includes(b.id) - favs.includes(a.id)) ||
+        ((helped[b.id] || 0) - (helped[a.id] || 0)));
+
+    const grid = document.getElementById("deck-grid");
+    grid.innerHTML = "";
+    cards.forEach(c => {
+      const b = document.createElement("button");
+      b.className = "mini-card";
+      b.innerHTML = `${favs.includes(c.id) ? '<span class="c-fav">⭐</span>' : ""}<span class="c-emoji">${emo(c.emoji)}</span><span class="c-title">${c.title}</span>`;
+      b.onclick = () => openCard(c);
+      grid.appendChild(b);
+    });
+    show("screen-deck");
+  }
+
+  /* --- Карточка --- */
+  function openCard(card) {
+    currentCard = card;
+    document.getElementById("card-emoji").innerHTML = emo(card.emoji);
+    document.getElementById("card-title").textContent = card.title;
+    document.getElementById("card-text").textContent = card.instruction;
+    updateFavBtn();
+
+    const t = document.getElementById("card-timer");
+    if (card.timer_sec) {
+      t.style.display = "block";
+      timerLeft = card.timer_sec;
+      renderTimer();
+      document.getElementById("timer-btn").textContent = "▶ Запустить таймер";
+    } else {
+      t.style.display = "none";
+    }
+    show("screen-card");
+  }
+
+  function renderTimer() {
+    const m = Math.floor(timerLeft / 60), s = timerLeft % 60;
+    const d = document.getElementById("timer-display");
+    if (timerLeft <= 0) { d.innerHTML = '<span class="timer-done">Готово! 🎉</span>'; }
+    else { d.textContent = m + ":" + String(s).padStart(2, "0"); }
+  }
+
+  function toggleTimer() {
+    const btn = document.getElementById("timer-btn");
+    if (timerRunning) { stopTimer(); btn.textContent = "▶ Продолжить"; return; }
+    if (timerLeft <= 0) timerLeft = currentCard.timer_sec;
+    timerRunning = true;
+    btn.textContent = "⏸ Пауза";
+    timerInterval = setInterval(() => {
+      timerLeft--;
+      renderTimer();
+      if (timerLeft <= 0) { stopTimer(); btn.textContent = "▶ Ещё раз"; if (navigator.vibrate) navigator.vibrate(300); }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerRunning = false;
+  }
+
+  function toggleFav() {
+    let favs = store.favs;
+    favs = favs.includes(currentCard.id) ? favs.filter(i => i !== currentCard.id) : [...favs, currentCard.id];
+    store.favs = favs;
+    updateFavBtn();
+  }
+  function updateFavBtn() {
+    document.getElementById("fav-btn").textContent =
+      store.favs.includes(currentCard.id) ? "⭐ В моей колоде" : "☆ Добавить в мою колоду";
+  }
+
+  /* --- Результат --- */
+  function finishCard() { show("screen-result"); }
+
+  function pickResult(zoneAfter) {
+    const helped = zoneAfter === "green" || (currentZone === "red" && zoneAfter !== "red");
+    const journal = store.journal;
+    journal.unshift({ ts: Date.now(), before: currentZone, after: zoneAfter, cardId: currentCard.id, helped });
+    store.journal = journal.slice(0, 300);
+
+    const e = document.getElementById("done-emoji"), t = document.getElementById("done-title"), x = document.getElementById("done-text");
+    if (zoneAfter === "green") { e.textContent = "🌟"; t.textContent = "Отлично!"; x.textContent = "Ты вернул(а) себя в зелёную зону. Ты молодец!"; }
+    else if (helped) { e.textContent = "👏"; t.textContent = "Уже лучше!"; x.textContent = "Стало спокойнее. Можно взять ещё одну карточку."; }
+    else { e.textContent = "💛"; t.textContent = "Ты старался(ась) — это главное"; x.textContent = "Иногда нужно попробовать другую карточку или позвать взрослого."; }
+    currentZone = zoneAfter;
+    show("screen-done");
+  }
+
+  function continueWithZone() { openDeck(currentZone); }
+
+  /* --- Дневник --- */
+  function showJournal() {
+    const journal = store.journal;
+    const list = document.getElementById("journal-list");
+    const fmt = ts => new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const cardById = id => DATA.cards.find(c => c.id === id);
+
+    // статистика: сколько раз карточка помогла
+    const counts = {};
+    journal.forEach(e => { if (e.helped) counts[e.cardId] = (counts[e.cardId] || 0) + 1; });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const sb = document.getElementById("stats-block");
+    if (top.length) {
+      sb.style.display = "block";
+      document.getElementById("stats-list").innerHTML = top.map(([id, n]) => {
+        const c = cardById(+id);
+        return `<div class="stats-row"><span>${emo(c.emoji)} ${c.title}</span><b>×${n}</b></div>`;
+      }).join("");
+    } else { sb.style.display = "none"; }
+
+    list.innerHTML = journal.length ? journal.map(e => {
+      const c = cardById(e.cardId);
+      return `<div class="journal-item">
+        <span><span class="dot" style="background:var(--${e.before})"></span> → <span class="dot" style="background:var(--${e.after})"></span>
+        &nbsp;${c ? emo(c.emoji) + " " + c.title : ""}</span>
+        <span class="j-date">${fmt(e.ts)}</span></div>`;
+    }).join("") : '<p class="subtitle">Пока пусто. Сделай первый чек-ин! 💛</p>';
+    show("screen-journal");
+  }
+
+  /* --- Перенос данных профиля --- */
+  function exportProfile() {
+    const data = JSON.stringify({ zr: 1, favs: store.favs, journal: store.journal });
+    const msg = document.getElementById("transfer-msg");
+    const done = () => { msg.textContent = "Скопировано! Отправь этот текст на другой телефон (например, в Telegram) и там нажми «Вставить данные»."; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(data).then(done).catch(() => showForManualCopy(data));
+    } else { showForManualCopy(data); }
+  }
+  function showForManualCopy(data) {
+    const box = document.getElementById("transfer-box");
+    const ta = document.getElementById("transfer-text");
+    box.style.display = "block";
+    ta.value = data;
+    ta.select();
+    document.getElementById("transfer-msg").textContent = "Автокопирование не сработало — скопируй текст из поля вручную.";
+  }
+  function toggleImport() {
+    const box = document.getElementById("transfer-box");
+    box.style.display = box.style.display === "none" ? "block" : "none";
+    document.getElementById("transfer-text").value = "";
+    document.getElementById("transfer-msg").textContent = "";
+  }
+  function importProfile() {
+    const msg = document.getElementById("transfer-msg");
+    try {
+      const data = JSON.parse(document.getElementById("transfer-text").value.trim());
+      if (data.zr !== 1 || !Array.isArray(data.favs) || !Array.isArray(data.journal)) throw 0;
+      store.favs = data.favs;
+      store.journal = data.journal;
+      msg.textContent = `Готово! Загружено: дневник — ${data.journal.length} зап., избранных — ${data.favs.length}.`;
+      document.getElementById("transfer-box").style.display = "none";
+      showJournal();
+    } catch {
+      msg.textContent = "Не получилось прочитать данные. Проверь, что вставлен весь текст целиком.";
+    }
+  }
+
+  /* init */
+  // офлайн-кэш работает только на https (на локальном файле просто пропускается)
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  initUsers();
+  renderZoneButtons("checkin-zones", openDeck);
+  renderZoneButtons("result-zones", pickResult);
+</script>
+</body>
+</html>
